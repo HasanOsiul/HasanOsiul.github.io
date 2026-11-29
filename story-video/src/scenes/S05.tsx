@@ -2,7 +2,7 @@ import React from 'react';
 import {Character} from '../char/Character';
 import {EXPR} from '../char/expressions';
 import {Homestead, VillageRoad} from '../bg/Village';
-import {Bicycle, Chocolate, SchoolBag} from '../bg/Props';
+import {Bicycle, Chocolate} from '../bg/Props';
 import {SceneShell, timing, kf, kfExpr, Light, Glow, ShotDef} from './kit';
 
 const T = timing(5);
@@ -216,7 +216,6 @@ const World: React.FC<{t: number; world?: string}> = ({t, world}) => {
         }
         seed={2}
       />
-      {t < at(7) && comeIn < 1 && <SchoolBag x={300 + (930 - 300) * comeIn - 40} y={760} s={0.5} />}
     </g>
   );
 };
