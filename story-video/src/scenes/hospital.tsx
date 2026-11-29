@@ -4,7 +4,7 @@ import {Expr} from '../char/expressions';
 import {HospitalBack, BedBack, BedFront} from '../bg/Hospital';
 
 /** The ward with Rahim half-reclined in bed (same staging as the opening hook). */
-export const Ward: React.FC<{rahim: Expr; rahimPose?: Pose; uid: string; children?: React.ReactNode; front?: React.ReactNode}> = ({rahim, rahimPose, uid, children, front}) => (
+export const Ward: React.FC<{rahim: Expr; rahimPose?: Pose; uid: string; children?: React.ReactNode; front?: React.ReactNode; rahimTalking?: boolean}> = ({rahim, rahimPose, uid, children, front, rahimTalking = false}) => (
   <g>
     <HospitalBack />
     <BedBack />
@@ -15,7 +15,7 @@ export const Ward: React.FC<{rahim: Expr; rahimPose?: Pose; uid: string; childre
     </defs>
     <g clipPath={`url(#${uid}-bedclip)`}>
       <g transform="rotate(-14 690 640)">
-        <Character who="rahimOld" uid={`${uid}-r`} x={690} y={931} scale={0.62} expr={rahim} pose={rahimPose ?? {l: {u: 6, f: 2}, r: {u: 6, f: 2}}} blinkOverride={0} seed={2} gamchha={false} />
+        <Character who="rahimOld" uid={`${uid}-r`} x={690} y={931} scale={0.62} expr={rahim} pose={rahimPose ?? {l: {u: 6, f: 2}, r: {u: 6, f: 2}}} blinkOverride={rahim.eyeOpen > 0.1 ? undefined : 0} talking={rahimTalking} seed={2} gamchha={false} />
       </g>
     </g>
     <BedFront />
