@@ -9,6 +9,7 @@ import {S07, S07_SECONDS} from './S07';
 import {S08, S08_SECONDS} from './S08';
 import {S09, S09_SECONDS} from './S09';
 import {S10, S10_SECONDS} from './S10';
+import {S11, S11_SECONDS} from './S11';
 
 /** All story scenes in order with their lengths (seconds). */
 export const STORY: {id: number; C: React.FC; seconds: number}[] = [
@@ -22,4 +23,5 @@ export const STORY: {id: number; C: React.FC; seconds: number}[] = [
   {id: 8, C: S08, seconds: S08_SECONDS},
   {id: 9, C: S09, seconds: S09_SECONDS},
   {id: 10, C: S10, seconds: S10_SECONDS},
+  {id: 11, C: S11, seconds: S11_SECONDS},
 ];
