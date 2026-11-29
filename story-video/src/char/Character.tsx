@@ -5,12 +5,10 @@ import {Head} from './Head';
 import {HEADS, CharId} from './cast';
 import {RIGS, Rig} from './rigs';
 import {Expr, EXPR} from './expressions';
-import {blinkAt, breath, talkMouth} from './anim';
+import {blinkAt, breath, talkMouth, noise1} from './anim';
+import {Arm, ArmPose, Pose, Prop} from './Arm';
 
-export type Prop = 'none' | 'stick' | 'doll' | 'spoon' | 'phone' | 'cup' | 'bowl';
-/** Arm angles are absolute degrees from "hanging straight down"; positive swings away from the body. */
-export type ArmPose = {u: number; f: number; front?: boolean; prop?: Prop};
-export type Pose = {l: ArmPose; r: ArmPose};
+export type {Prop, ArmPose, Pose, HandShape} from './Arm';
 
 export const POSE = {
   rest: {l: {u: 7, f: 3}, r: {u: 7, f: 3}},
@@ -27,6 +25,8 @@ export const POSE = {
   cup: {l: {u: 4, f: -60, front: true}, r: {u: 4, f: -66, front: true, prop: 'cup' as Prop}},
 } satisfies Record<string, Pose>;
 
+export type Walk = {phase: number; amount: number}; // phase in radians (π per step)
+
 type Props = {
   who: CharId;
   uid: string;
@@ -39,24 +39,27 @@ type Props = {
   pose?: Pose;
   headTilt?: number;
   headTurn?: number;
-  sit?: boolean;
+  sit?: boolean | 'floor';
   seed?: number;
   blinkOverride?: number;
   faded?: boolean; // older, worn clothes
   gamchha?: boolean;
+  walk?: Walk;
+  idleHands?: boolean; // tiny natural drift of the hands (default on)
 };
 
 // ------------------------------------------------------------------ patterns
-const Patterns: React.FC<{p: string; faded: boolean}> = ({p, faded}) => {
+const Patterns: React.FC<{p: string; faded: boolean; r: Rig}> = ({p, faded, r}) => {
   const c = theme.cloth;
+  const lungiDark = r.lungi?.dark ?? c.lungiDark;
   return (
     <defs>
       <pattern id={`${p}-lungi`} width={64} height={64} patternUnits="userSpaceOnUse">
-        <rect width={64} height={64} fill={faded ? '#7da0a3' : c.lungiBase} />
-        <rect x={0} width={18} height={64} fill={c.lungiDark} opacity={0.55} />
-        <rect y={0} width={64} height={18} fill={c.lungiDark} opacity={0.45} />
-        <rect x={36} width={5} height={64} fill={c.lungiDark} opacity={0.5} />
-        <rect y={36} width={64} height={5} fill={c.lungiDark} opacity={0.4} />
+        <rect width={64} height={64} fill={r.lungi ? r.lungi.base : faded ? '#7da0a3' : c.lungiBase} />
+        <rect x={0} width={18} height={64} fill={lungiDark} opacity={0.55} />
+        <rect y={0} width={64} height={18} fill={lungiDark} opacity={0.45} />
+        <rect x={36} width={5} height={64} fill={lungiDark} opacity={0.5} />
+        <rect y={36} width={64} height={5} fill={lungiDark} opacity={0.4} />
         <rect x={27} width={2} height={64} fill={c.lungiLine} opacity={0.8} />
         <rect y={27} width={64} height={2} fill={c.lungiLine} opacity={0.7} />
         <rect x={50} width={2} height={64} fill="#e8dcc0" opacity={0.6} />
@@ -83,7 +86,7 @@ const Patterns: React.FC<{p: string; faded: boolean}> = ({p, faded}) => {
         ))}
       </pattern>
       <pattern id={`${p}-sari`} width={40} height={40} patternUnits="userSpaceOnUse">
-        <rect width={40} height={40} fill={faded ? '#9c5d6c' : c.sariRose} />
+        <rect width={40} height={40} fill={r.sari ? r.sari.base : faded ? '#9c5d6c' : c.sariRose} />
         <circle cx={10} cy={10} r={1.8} fill={c.sariGold} opacity={0.75} />
         <circle cx={30} cy={30} r={1.8} fill={c.sariGold} opacity={0.75} />
       </pattern>
@@ -95,135 +98,8 @@ const Patterns: React.FC<{p: string; faded: boolean}> = ({p, faded}) => {
   );
 };
 
-// ------------------------------------------------------------------ arm
-const armPoints = (r: Rig, side: 1 | -1, a: ArmPose) => {
-  const sx = side * (r.sw - r.armW * 0.38);
-  const sy = r.shoulderY + r.armW * 0.55;
-  const ua = (a.u * Math.PI) / 180;
-  const fa = (a.f * Math.PI) / 180;
-  const ex = sx + side * Math.sin(ua) * r.armUpper;
-  const ey = sy + Math.cos(ua) * r.armUpper;
-  const hx = ex + side * Math.sin(fa) * r.armFore;
-  const hy = ey + Math.cos(fa) * r.armFore;
-  return {sx, sy, ex, ey, hx, hy};
-};
-
-const sleeveSpec = (r: Rig, faded: boolean, who: CharId) => {
-  const c = theme.cloth;
-  switch (r.outfit) {
-    case 'shirtLungi':
-      return {color: faded ? '#cfc6b0' : c.rahimShirt, upper: 0.62, fore: 0, cuff: false};
-    case 'shirtTrousers':
-      return {color: c.hasanShirt, upper: 1, fore: 0.42, cuff: true};
-    case 'sari':
-      return {color: who === 'amenaOld' ? c.oldBlouse : c.blouseMustard, upper: 0.42, fore: 0, cuff: false};
-    case 'kidShirtShorts':
-      return {color: c.kidShirt, upper: 0.6, fore: 0, cuff: false};
-    case 'frock':
-      return {color: c.frockYellow, upper: 0.38, fore: 0, cuff: false};
-    case 'toddlerTee':
-      return {color: c.grandsonTee, upper: 0.55, fore: 0, cuff: false};
-  }
-};
-
-const Arm: React.FC<{r: Rig; side: 1 | -1; a: ArmPose; skin: {base: string; shade: string}; faded: boolean; who: CharId; p: string; part?: 'all' | 'upper' | 'lower'}> = ({
-  part = 'all',
-  r,
-  side,
-  a,
-  skin,
-  faded,
-  who,
-  p,
-}) => {
-  const {sx, sy, ex, ey, hx, hy} = armPoints(r, side, a);
-  const sl = sleeveSpec(r, faded, who);
-  const w = r.armW;
-  const lerpP = (x0: number, y0: number, x1: number, y1: number, t: number) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
-  const [usx, usy] = lerpP(sx, sy, ex, ey, sl.upper);
-  const [fsx, fsy] = lerpP(ex, ey, hx, hy, sl.fore);
-  const ink = theme.ink;
-  const seg = (x0: number, y0: number, x1: number, y1: number, width: number, color: string, key: string) => (
-    <g key={key}>
-      <line x1={x0} y1={y0} x2={x1} y2={y1} stroke={ink} strokeWidth={width + 7} strokeLinecap="round" />
-      <line x1={x0} y1={y0} x2={x1} y2={y1} stroke={color} strokeWidth={width} strokeLinecap="round" />
-    </g>
-  );
-  // hand orientation
-  const ang = (Math.atan2(hy - ey, hx - ex) * 180) / Math.PI - 90;
-  return (
-    <g>
-      {/* skin first (whole arm), then sleeve on top */}
-      {part !== 'lower' && seg(sx, sy, ex, ey, w * 0.82, skin.base, 'u')}
-      {part !== 'lower' && seg(sx, sy, usx, usy, w * 1.12, sl.color, 'su')}
-      {part !== 'lower' && sl.upper >= 1 && seg(sx, sy, ex, ey, w * 1.02, sl.color, 'su2')}
-      {part === 'upper' ? null : (
-        <>
-          {/* elbow joint so the forearm blends with the upper arm */}
-          <circle cx={ex} cy={ey} r={(sl.upper >= 1 ? w * 1.02 : w * 0.82) / 2} fill={sl.upper >= 1 ? sl.color : skin.base} />
-          {seg(ex, ey, hx, hy, w * 0.74, skin.base, 'f')}
-          {sl.fore > 0 && seg(ex, ey, fsx, fsy, w * 0.98, sl.color, 'sf')}
-        </>
-      )}
-      {sl.cuff && (
-        <line x1={fsx} y1={fsy} x2={fsx + (ex - hx) * 0.08} y2={fsy + (ey - hy) * 0.08} stroke={theme.cloth.hasanShirtShade} strokeWidth={w * 1.1} strokeLinecap="round" />
-      )}
-      {/* hand */}
-      {part !== 'upper' && (<>
-      <g transform={`translate(${hx} ${hy}) rotate(${ang})`}>
-        {a.prop === 'stick' && (
-          <g>
-            <rect x={-7} y={-40} width={14} height={-hy + 40} fill="#7a5233" stroke={ink} strokeWidth={3} rx={6} transform={`rotate(${-ang})`} />
-          </g>
-        )}
-        {a.prop === 'phone' && <rect x={-13} y={-6} width={26} height={44} rx={5} fill="#2a2a30" stroke={ink} strokeWidth={3} />}
-        <ellipse cx={0} cy={r.handR * 0.35} rx={r.handR * 0.92} ry={r.handR * 1.12} fill={skin.base} stroke={ink} strokeWidth={3.2} />
-        <ellipse cx={side * -r.handR * 0.75} cy={r.handR * 0.1} rx={r.handR * 0.36} ry={r.handR * 0.62} fill={skin.base} stroke={ink} strokeWidth={2.8} transform={`rotate(${side * 25})`} />
-        <path d={`M ${-r.handR * 0.4} ${r.handR * 0.9} l 0 ${r.handR * 0.45} M ${r.handR * 0.05} ${r.handR * 1.0} l 0 ${r.handR * 0.45} M ${r.handR * 0.45} ${r.handR * 0.9} l 0 ${r.handR * 0.4}`} stroke={skin.shade} strokeWidth={2} strokeLinecap="round" />
-        {a.prop === 'spoon' && (
-          <g transform={`rotate(${-ang + side * 50})`}>
-            <rect x={-3} y={-60} width={6} height={60} fill="#c9ccd1" stroke={ink} strokeWidth={2} />
-            <ellipse cx={0} cy={-66} rx={10} ry={13} fill="#d9dce0" stroke={ink} strokeWidth={2.5} />
-            <ellipse cx={0} cy={-67} rx={6} ry={7} fill="#f2ead8" />
-          </g>
-        )}
-      </g>
-      {a.prop === 'bowl' && (
-        <g transform={`translate(${hx} ${hy - 12})`}>
-          <path d="M -46 -10 Q -44 34 0 36 Q 44 34 46 -10 Z" fill="#e8e1d2" stroke={ink} strokeWidth={3.5} />
-          <ellipse cx={0} cy={-10} rx={46} ry={11} fill="#f3ecdd" stroke={ink} strokeWidth={3} />
-          <ellipse cx={0} cy={-11} rx={36} ry={7} fill="#e4d7b9" />
-          <path d="M -34 6 q 34 10 68 0" stroke="#5f9a8f" strokeWidth={4} fill="none" />
-        </g>
-      )}
-      {a.prop === 'cup' && (
-        <g transform={`translate(${hx} ${hy - 22})`}>
-          <path d="M -20 -26 L 20 -26 L 16 18 Q 0 24 -16 18 Z" fill="#f1ece2" stroke={ink} strokeWidth={3} />
-          <ellipse cx={0} cy={-26} rx={20} ry={5} fill="#9a5b2c" stroke={ink} strokeWidth={2.5} />
-          <path d="M 20 -16 q 16 4 0 22" stroke={ink} strokeWidth={4} fill="none" />
-          <path d="M -6 -40 q -8 -12 2 -22 M 8 -42 q -8 -12 2 -22" stroke="rgba(255,255,255,0.55)" strokeWidth={3} fill="none" strokeLinecap="round" />
-        </g>
-      )}
-      {a.prop === 'doll' && (
-        <g transform={`translate(${-side * 30} ${hy - 52})`}>
-          {/* little rag doll held against the chest */}
-          <path d="M -22 10 Q -26 60 -6 66 L 8 66 Q 28 60 22 10 Z" fill="#b5586a" stroke={ink} strokeWidth={3} />
-          <path d="M -18 36 q 20 8 38 0" stroke="#7c3346" strokeWidth={3} fill="none" />
-          <circle cx={0} cy={-6} r={20} fill="#e7c39a" stroke={ink} strokeWidth={3} />
-          <path d="M -21 -6 Q -22 -30 0 -28 Q 22 -30 21 -6 Q 12 -20 0 -18 Q -12 -20 -21 -6 Z" fill="#4a2e22" />
-          <path d="M -20 -2 q -10 20 -4 36 M 20 -2 q 10 20 4 36" stroke="#4a2e22" strokeWidth={6} fill="none" strokeLinecap="round" />
-          <circle cx={-7} cy={-4} r={2.4} fill="#2b1d14" />
-          <circle cx={7} cy={-4} r={2.4} fill="#2b1d14" />
-          <path d="M -5 6 q 5 4 10 0" stroke="#a5544a" strokeWidth={2} fill="none" />
-        </g>
-      )}
-      </>)}
-    </g>
-  );
-};
-
 // ------------------------------------------------------------------ feet
-const Feet: React.FC<{r: Rig; skin: {base: string; shade: string}; sandals: boolean}> = ({r, skin, sandals}) => {
+const Feet: React.FC<{r: Rig; skin: {base: string; shade: string}; sandals: boolean; lift?: (side: 1 | -1) => number}> = ({r, skin, sandals, lift}) => {
   const ink = theme.ink;
   const s = r.handR / 20;
   return (
@@ -231,7 +107,7 @@ const Feet: React.FC<{r: Rig; skin: {base: string; shade: string}; sandals: bool
       {([-1, 1] as const).map((sd) => {
         const x = sd * r.footX;
         return (
-          <g key={sd} transform={`translate(${x} 0) scale(${s * 1.15})`}>
+          <g key={sd} transform={`translate(${x} ${lift ? -lift(sd) : 0}) scale(${s * 1.15})`}>
             {sandals && <ellipse cx={sd * 6} cy={-4} rx={30} ry={11} fill={theme.cloth.sandal} stroke={ink} strokeWidth={3} />}
             <path d={`M -16 ${-(r.ankleY > -30 ? 30 : 46)} L -15 -16 C -24 -12 -22 0 ${sd * 6 - 4} 0 C ${sd * 6 + 26} 0 24 -14 15 -16 L 16 ${-(r.ankleY > -30 ? 30 : 46)} Z`} fill={skin.base} stroke={ink} strokeWidth={3} strokeLinejoin="round" />
             <path d={`M ${sd * 4 - 10} -4 l 0 -5 M ${sd * 4} -3 l 0 -6 M ${sd * 4 + 10} -4 l 0 -5`} stroke={skin.shade} strokeWidth={2} strokeLinecap="round" />
@@ -249,9 +125,28 @@ const torsoPath = (r: Rig, nw: number, hemW: number) => {
   return `M ${-nw} ${ny + 34} L ${-sw} ${sy + 10} C ${-sw - 10} ${sy + 34} ${-sw - 2} ${sy + 90} ${-(sw - 8)} ${sy + 130} L ${-hemW} ${hy} Q 0 ${hy + 12} ${hemW} ${hy} L ${sw - 8} ${sy + 130} C ${sw + 2} ${sy + 90} ${sw + 10} ${sy + 34} ${sw} ${sy + 10} L ${nw} ${ny + 34} Z`;
 };
 
-const Lower: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; sit: boolean; skin: {base: string; shade: string}}> = ({r, p, who, faded, sit, skin}) => {
+const Lower: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; sit: boolean; floor?: boolean; skin: {base: string; shade: string}}> = ({r, p, who, faded, sit, floor, skin}) => {
   const ink = theme.ink;
   const c = theme.cloth;
+  if (floor) {
+    // cross-legged on the floor: a wide lap of cloth, knees out to the sides
+    const k = r.sw;
+    const top = -k * 1.1;
+    const fill =
+      r.outfit === 'shirtLungi' ? `url(#${p}-lungi)` : r.outfit === 'sari' ? (who === 'amenaOld' ? `url(#${p}-oldsari)` : `url(#${p}-sari)`) : r.outfit === 'frock' ? `url(#${p}-frock)` : r.outfit === 'kidShirtShorts' ? (r.lower ?? c.kidShorts) : r.outfit === 'toddlerTee' ? '#4f6d8a' : (r.lower ?? c.trousers);
+    return (
+      <g>
+        <path d={`M ${-k * 0.95} ${top} C ${-k * 1.9} ${top + k * 0.2} ${-k * 2.2} ${-k * 0.25} ${-k * 1.9} ${-k * 0.05} Q 0 ${k * 0.18} ${k * 1.9} ${-k * 0.05} C ${k * 2.2} ${-k * 0.25} ${k * 1.9} ${top + k * 0.2} ${k * 0.95} ${top} Z`} fill={fill} stroke={ink} strokeWidth={3.5} strokeLinejoin="round" />
+        <path d={`M ${-k * 1.2} ${-k * 0.3} q ${k * 0.6} ${-k * 0.25} ${k * 1.1} ${-k * 0.05} M ${k * 1.2} ${-k * 0.3} q ${-k * 0.6} ${-k * 0.25} ${-k * 1.1} ${-k * 0.05}`} stroke="rgba(0,0,0,0.25)" strokeWidth={4} fill="none" strokeLinecap="round" />
+        {(r.outfit === 'kidShirtShorts' || r.outfit === 'frock' || r.outfit === 'toddlerTee') && (
+          <>
+            <ellipse cx={-k * 0.55} cy={-k * 0.12} rx={k * 0.32} ry={k * 0.14} fill={skin.base} stroke={ink} strokeWidth={3} />
+            <ellipse cx={k * 0.55} cy={-k * 0.12} rx={k * 0.32} ry={k * 0.14} fill={skin.base} stroke={ink} strokeWidth={3} />
+          </>
+        )}
+      </g>
+    );
+  }
   const sitPath = (top: number, w: number) =>
     `M ${-w} ${top} C ${-w - 40} ${top + 50} ${-w - 46} ${top + 110} ${-w - 30} ${top + 150} L ${-w - 8} ${-16} Q 0 ${-6} ${w + 8} ${-16} L ${w + 30} ${top + 150} C ${w + 46} ${top + 110} ${w + 40} ${top + 50} ${w} ${top} Z`;
   switch (r.outfit) {
@@ -268,9 +163,9 @@ const Lower: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; sit: bool
     }
     case 'shirtTrousers': {
       const top = r.waistY;
-      if (sit) return <path d={sitPath(top, 96)} fill={c.trousers} stroke={ink} strokeWidth={3.5} />;
+      if (sit) return <path d={sitPath(top, 96)} fill={r.lower ?? c.trousers} stroke={ink} strokeWidth={3.5} />;
       return (
-        <g fill={c.trousers} stroke={ink} strokeWidth={3.5} strokeLinejoin="round">
+        <g fill={r.lower ?? c.trousers} stroke={ink} strokeWidth={3.5} strokeLinejoin="round">
           <path d={`M -98 ${top} L 98 ${top} L 92 ${top + 80} L 76 ${r.legHem} L 10 ${r.legHem} L 4 ${top + 110} L -4 ${top + 110} L -10 ${r.legHem} L -76 ${r.legHem} L -92 ${top + 80} Z`} />
           <path d={`M -44 ${top + 140} l 2 ${-top - 220} M 44 ${top + 140} l -2 ${-top - 220}`} stroke="rgba(0,0,0,0.25)" strokeWidth={3} fill="none" />
           <rect x={-98} y={top - 6} width={196} height={16} fill="#3a2a20" />
@@ -279,7 +174,7 @@ const Lower: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; sit: bool
     }
     case 'sari': {
       const fill = who === 'amenaOld' ? `url(#${p}-oldsari)` : `url(#${p}-sari)`;
-      const border = who === 'amenaOld' ? c.oldSariBorder : c.sariBorder;
+      const border = r.sari ? r.sari.border : who === 'amenaOld' ? c.oldSariBorder : c.sariBorder;
       const top = r.waistY;
       const d = sit ? sitPath(top, 92) : `M -92 ${top} C -104 ${top + 160} -122 ${-160} -132 ${-14} Q 0 ${-2} 132 ${-14} C 122 ${-160} 104 ${top + 160} 92 ${top} Z`;
       return (
@@ -305,7 +200,7 @@ const Lower: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; sit: bool
               <path d={`M ${sd * r.footX - 10} ${r.legHem + 70} q 10 6 20 0`} stroke={skin.shade} strokeWidth={2.4} fill="none" />
             </g>
           ))}
-          <path d={`M -66 ${r.waistY} L 66 ${r.waistY} L 70 ${r.legHem} L 6 ${r.legHem} L 2 ${r.waistY + 50} L -2 ${r.waistY + 50} L -6 ${r.legHem} L -70 ${r.legHem} Z`} fill={theme.cloth.kidShorts} stroke={ink} strokeWidth={3.5} strokeLinejoin="round" />
+          <path d={`M -66 ${r.waistY} L 66 ${r.waistY} L 70 ${r.legHem} L 6 ${r.legHem} L 2 ${r.waistY + 50} L -2 ${r.waistY + 50} L -6 ${r.legHem} L -70 ${r.legHem} Z`} fill={r.lower ?? theme.cloth.kidShorts} stroke={ink} strokeWidth={3.5} strokeLinejoin="round" />
           {/* patch */}
           <rect x={30} y={r.legHem - 44} width={22} height={20} fill="#9a7a52" stroke={ink} strokeWidth={2} strokeDasharray="4 3" transform={`rotate(-8 41 ${r.legHem - 34})`} />
         </g>
@@ -334,8 +229,8 @@ const Torso: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; skin: {ba
     case 'kidShirtShorts': {
       const isHasan = r.outfit === 'shirtTrousers';
       const isKid = r.outfit === 'kidShirtShorts';
-      const col = isHasan ? c.hasanShirt : isKid ? c.kidShirt : faded ? '#cfc6b0' : c.rahimShirt;
-      const shade = isHasan ? c.hasanShirtShade : c.rahimShirtShade;
+      const col = r.coat ? '#f4f4f1' : r.shirt ?? (isHasan ? c.hasanShirt : isKid ? c.kidShirt : faded ? '#cfc6b0' : c.rahimShirt);
+      const shade = r.coat ? '#d5d8d8' : r.shirtShade ?? (isHasan ? c.hasanShirtShade : c.rahimShirtShade);
       const nw = r.neckW + 10;
       const sy = r.shoulderY;
       const ny = r.neckTop;
@@ -357,8 +252,18 @@ const Torso: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; skin: {ba
           {!isKid && (
             <path d={`M ${r.sw * 0.22} ${sy + 70} h ${r.sw * 0.46} v ${r.sw * 0.5} q ${-r.sw * 0.23} ${r.sw * 0.08} ${-r.sw * 0.46} 0 Z`} fill="none" stroke={ink} strokeWidth={2.5} strokeLinejoin="round" />
           )}
+          {r.coat && (
+            <g>
+              {/* white coat lapels + stethoscope */}
+              <path d={`M ${-nw} ${ny + 34} L ${-r.sw * 0.42} ${hy} M ${nw} ${ny + 34} L ${r.sw * 0.42} ${hy}`} stroke={ink} strokeWidth={3} fill="none" />
+              <path d={`M ${-nw - 4} ${ny + 30} C ${-nw - 14} ${sy + 120} ${-14} ${sy + 170} ${-6} ${sy + 190}`} stroke="#3c4044" strokeWidth={5} fill="none" strokeLinecap="round" />
+              <path d={`M ${nw + 4} ${ny + 30} C ${nw + 14} ${sy + 90} ${30} ${sy + 120} ${34} ${sy + 130}`} stroke="#3c4044" strokeWidth={5} fill="none" strokeLinecap="round" />
+              <circle cx={-6} cy={sy + 198} r={12} fill="#b9bfc4" stroke={ink} strokeWidth={3} />
+              <rect x={r.sw * 0.3} y={sy + 66} width={10} height={36} rx={3} fill="#2c5aa0" />
+            </g>
+          )}
           {/* worn / dusty marks like the reference */}
-          {!isHasan &&
+          {!isHasan && !r.shirt &&
             [
               [-0.35, 0.45],
               [0.3, 0.7],
@@ -371,9 +276,9 @@ const Torso: React.FC<{r: Rig; p: string; who: CharId; faded: boolean; skin: {ba
     }
     case 'sari': {
       const old = who === 'amenaOld';
-      const blouse = old ? c.oldBlouse : c.blouseMustard;
+      const blouse = r.sari ? r.sari.blouse : old ? c.oldBlouse : c.blouseMustard;
       const fill = old ? `url(#${p}-oldsari)` : `url(#${p}-sari)`;
-      const border = old ? c.oldSariBorder : c.sariBorder;
+      const border = r.sari ? r.sari.border : old ? c.oldSariBorder : c.sariBorder;
       const sy = r.shoulderY;
       const ny = r.neckTop;
       return (
@@ -467,6 +372,8 @@ export const Character: React.FC<Props> = ({
   blinkOverride,
   faded,
   gamchha,
+  walk,
+  idleHands = true,
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -476,30 +383,46 @@ export const Character: React.FC<Props> = ({
   const p = `${uid}`;
   const isFaded = faded ?? (who === 'rahimOld');
   const showGamchha = (gamchha ?? true) && (who === 'rahim' || who === 'rahimOld');
-  const ps: Pose = pose ?? (who === 'rahimOld' ? POSE.stick : who === 'mitu' ? POSE.doll : who === 'amena' || who === 'amenaOld' ? POSE.handsClasped : POSE.rest);
+  const ps: Pose = pose ?? (who === 'rahimOld' ? POSE.stick : who === 'mitu' ? POSE.doll : r.outfit === 'sari' ? POSE.handsClasped : POSE.rest);
 
   const b = breath(frame, fps, seed);
   const blink = blinkOverride ?? blinkAt(frame, fps, seed + (who.length * 3));
   const talk = talking ? talkMouth(frame, fps, seed) : 0;
-  const sitDrop = sit ? (r.waistY - r.ankleY) * -0.42 : 0; // positive: moves the upper body down
+  const floor = sit === 'floor';
+  const sitDrop = floor ? -r.waistY - r.sw * 1.1 : sit ? (r.waistY - r.ankleY) * -0.42 : 0; // positive: moves the upper body down
   const stoopTilt = r.stoop * 6;
   const tt = frame / fps + seed;
   const sobPhase = Math.max(0, Math.sin(tt * 8.5)) ** 6 * (Math.sin(tt * 0.9) > -0.2 ? 1 : 0);
   const sob = expr.sorrow > 0.6 && expr.tears > 0.6 ? sobPhase * (expr.sorrow - 0.6) * 2.5 : 0;
   const headBob = b * 1.6 + (talking ? Math.sin((frame / fps) * 7 + seed) * 1.2 : 0) - sob * 5;
 
-  const arm = (side: 1 | -1, a: ArmPose, part: 'all' | 'upper' | 'lower') => <Arm r={r} side={side} a={a} skin={skin} faded={isFaded} who={who} p={p} part={part} />;
+  const wk = walk && walk.amount > 0 ? walk : null;
+  const walkBob = wk ? -Math.abs(Math.sin(wk.phase)) * 8 * wk.amount : 0;
+  const walkSway = wk ? Math.sin(wk.phase) * 1.3 * wk.amount : 0;
+  // Arms: tiny idle drift, arm swing while walking. IK targets are given in final character space.
+  const adjust = (a: ArmPose, side: 1 | -1): ArmPose => {
+    const drift = idleHands ? noise1(tt * 0.35, side * 3) : 0;
+    if (a.x !== undefined && a.y !== undefined) {
+      return {...a, x: a.x + drift * 2.5, y: a.y - sitDrop - walkBob + noise1(tt * 0.3, side * 7) * 2.5};
+    }
+    const swing = wk ? Math.sin(wk.phase + (side > 0 ? Math.PI : 0)) * 13 * wk.amount : 0;
+    return {...a, u: (a.u ?? 7) + drift * 1.5 + swing * 0.7, f: (a.f ?? 3) + drift * 2 + swing};
+  };
+  const arm = (side: 1 | -1, a: ArmPose, part: 'all' | 'upper' | 'lower') => (
+    <Arm r={r} side={side} a={adjust(a, side)} skin={skin} faded={isFaded} who={who} part={part} />
+  );
+  const lift = (side: 1 | -1) => (wk ? Math.max(0, Math.sin(wk.phase) * side) * 14 * wk.amount : 0);
 
   return (
     <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`}>
-      <Patterns p={p} faded={isFaded} />
+      <Patterns p={p} faded={isFaded} r={r} />
       {/* soft contact shadow */}
       <ellipse cx={0} cy={4} rx={r.sw * 1.35} ry={r.sw * 0.16} fill="rgba(40,25,15,0.22)" />
-      {!sit && r.outfit !== 'sari' && <Feet r={r} skin={skin} sandals={r.outfit === 'shirtLungi' || r.outfit === 'shirtTrousers'} />}
-      {r.outfit === 'sari' && !sit && <Feet r={r} skin={skin} sandals />}
-      <Lower r={r} p={p} who={who} faded={isFaded} sit={sit} skin={skin} />
-      {sit && r.outfit !== 'kidShirtShorts' && r.outfit !== 'frock' && <Feet r={{...r, footX: r.footX + 30}} skin={skin} sandals={r.outfit !== 'toddlerTee'} />}
-      <g transform={`translate(0 ${sitDrop}) rotate(${stoopTilt} 0 ${r.waistY})`}>
+      {!sit && <Feet r={r} skin={skin} sandals={r.outfit === 'shirtLungi' || r.outfit === 'shirtTrousers' || r.outfit === 'sari'} lift={lift} />}
+      <g transform={`translate(0 ${walkBob})`}>
+      <Lower r={r} p={p} who={who} faded={isFaded} sit={!!sit} floor={floor} skin={skin} />
+      {sit && !floor && r.outfit !== 'kidShirtShorts' && r.outfit !== 'frock' && <Feet r={{...r, footX: r.footX + 30}} skin={skin} sandals={r.outfit !== 'toddlerTee'} />}
+      <g transform={`translate(0 ${sitDrop}) rotate(${stoopTilt + walkSway} 0 ${r.waistY})`}>
         <g transform={`translate(0 ${r.waistY - sob * 4}) scale(1 ${1 + b * 0.006 + sob * 0.006}) translate(0 ${-r.waistY})`}>
           {showGamchha && <Gamchha r={r} p={p} back />}
           {arm(-1, ps.l, ps.l.front ? 'upper' : 'all')}
@@ -520,6 +443,7 @@ export const Character: React.FC<Props> = ({
           {ps.l.front && arm(-1, ps.l, 'lower')}
           {ps.r.front && arm(1, ps.r, 'lower')}
         </g>
+      </g>
       </g>
     </g>
   );

@@ -5,3 +5,4 @@ tools/.cache/
 public/audio/*.wav
 public/voice/
 *.tgz
+tools/__pycache__/

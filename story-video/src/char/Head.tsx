@@ -3,8 +3,8 @@ import {theme, SkinTone} from '../theme';
 import {Eye} from './Eye';
 import {Expr} from './expressions';
 
-export type HairStyle = 'rahim' | 'rahimOld' | 'amena' | 'amenaOld' | 'hasanKid' | 'mitu' | 'hasanAdult' | 'toddler';
-export type Beard = 'none' | 'rahim' | 'rahimOld' | 'hasanStubble';
+export type HairStyle = 'rahim' | 'rahimOld' | 'amena' | 'amenaOld' | 'hasanKid' | 'mitu' | 'hasanAdult' | 'toddler' | 'topi' | 'neat' | 'balding' | 'boyB';
+export type Beard = 'none' | 'rahim' | 'rahimOld' | 'hasanStubble' | 'blackBeard' | 'moustache';
 
 export type HeadSpec = {
   skin: SkinTone;
@@ -23,6 +23,7 @@ export type HeadSpec = {
   hood?: {color: string; shade: string; border: string; borderAccent: string};
   earrings?: boolean;
   iris: string;
+  glasses?: boolean;
 };
 
 type Props = {id: string; spec: HeadSpec; expr: Expr; blink: number; talk: number; turn?: number; time?: number};
@@ -130,6 +131,38 @@ const HairFront: React.FC<{s: HeadSpec}> = ({s}) => {
         </g>
       );
     }
+    case 'topi':
+      // short hair under a white prayer cap
+      return (
+        <g>
+          <path d="M -84 -10 C -90 -50 -80 -78 -70 -86 L 70 -86 C 80 -78 90 -50 84 -10 C 80 -40 74 -60 60 -66 L -60 -66 C -74 -60 -80 -40 -84 -10 Z" fill={theme.hair.black} />
+          <path d="M -78 -78 C -76 -126 -40 -140 0 -140 C 40 -140 76 -126 78 -78 Q 0 -66 -78 -78 Z" fill="#f4f1e8" stroke={ink} strokeWidth={3.5} />
+          <path d="M -60 -100 q 60 -14 120 0 M -66 -88 q 66 -12 132 0" stroke="#d8d2c2" strokeWidth={2.5} fill="none" />
+        </g>
+      );
+    case 'neat':
+      // neat side-parted hair (doctor)
+      return (
+        <g>
+          <path d="M -84 -8 C -96 -76 -60 -128 0 -130 C 62 -130 96 -86 86 -8 C 82 -46 74 -70 56 -78 C 30 -86 0 -84 -24 -88 L -40 -96 C -62 -80 -78 -50 -84 -8 Z" fill={theme.hair.black} />
+          <path d="M -40 -96 C -20 -110 20 -116 50 -104" stroke={theme.hair.blackHi} strokeWidth={5} fill="none" strokeLinecap="round" />
+        </g>
+      );
+    case 'balding':
+      return (
+        <g>
+          <path d="M -86 10 C -92 -30 -84 -60 -66 -76 C -72 -50 -76 -20 -80 14 Z" fill={theme.hair.greyDark} />
+          <path d="M 86 10 C 92 -30 84 -60 66 -76 C 72 -50 76 -20 80 14 Z" fill={theme.hair.greyDark} />
+          <path d="M -30 -104 q 30 -10 60 0" stroke={s.skin.light} strokeWidth={6} fill="none" strokeLinecap="round" opacity={0.6} />
+        </g>
+      );
+    case 'boyB':
+      return (
+        <g fill={theme.hair.black}>
+          <path d="M -88 -10 C -98 -80 -60 -128 0 -128 C 60 -128 98 -80 88 -10 C 84 -44 76 -64 60 -72 Q 0 -60 -60 -72 C -76 -64 -84 -44 -88 -10 Z" />
+          <path d="M -50 -104 q 40 -16 90 -2" stroke={theme.hair.blackHi} strokeWidth={6} fill="none" strokeLinecap="round" />
+        </g>
+      );
     case 'toddler':
       return (
         <g fill={theme.hair.black}>
@@ -145,6 +178,22 @@ const BeardLayer: React.FC<{s: HeadSpec; id: string; mouthDrop: number}> = ({s, 
   if (s.beard === 'none') return null;
   const jw = s.jawW;
   const cy = s.chinY;
+  if (s.beard === 'blackBeard') {
+    return (
+      <g>
+        <path
+          d={`M ${-s.cheekW + 4} 10 C ${-s.cheekW + 2} 70 ${-jw * 0.8} 104 -18 ${cy + 22} Q 0 ${cy + 32} 18 ${cy + 22} C ${jw * 0.8} 104 ${s.cheekW - 2} 70 ${s.cheekW - 4} 10 C ${s.cheekW - 14} 56 40 70 22 ${66 + mouthDrop} L -22 ${66 + mouthDrop} C -40 70 ${-s.cheekW + 14} 56 ${-s.cheekW + 4} 10 Z`}
+          fill="#2a1f19"
+          stroke={theme.ink}
+          strokeWidth={2.5}
+        />
+        <path d="M -32 57 C -24 46 -8 46 0 50 C 8 46 24 46 32 57 C 22 54 10 55 0 56 C -10 55 -22 54 -32 57 Z" fill="#2a1f19" />
+      </g>
+    );
+  }
+  if (s.beard === 'moustache') {
+    return <path d="M -30 56 C -22 46 -8 46 0 50 C 8 46 22 46 30 56 C 20 53 10 54 0 55 C -10 54 -20 53 -30 56 Z" fill={s.hair === 'balding' ? theme.hair.greyDark : theme.hair.black} />;
+  }
   if (s.beard === 'rahimOld') {
     return (
       <g>
@@ -313,6 +362,13 @@ export const Head: React.FC<Props> = ({id, spec: s, expr: e, blink, talk, turn =
       ))}
       <Brow side={-1} />
       <Brow side={1} />
+      {s.glasses && (
+        <g fill="rgba(220,235,240,0.18)" stroke="#3a3330" strokeWidth={3.5}>
+          <rect x={-s.eyeSpacing - s.eyeW * 0.72} y={s.eyeY - s.eyeH * 1.15} width={s.eyeW * 1.44} height={s.eyeH * 2.2} rx={10} />
+          <rect x={s.eyeSpacing - s.eyeW * 0.72} y={s.eyeY - s.eyeH * 1.15} width={s.eyeW * 1.44} height={s.eyeH * 2.2} rx={10} />
+          <path d={`M ${-s.eyeSpacing + s.eyeW * 0.72} ${s.eyeY - 4} q ${s.eyeSpacing - s.eyeW * 0.72} -6 ${(s.eyeSpacing - s.eyeW * 0.72) * 2} 0`} fill="none" />
+        </g>
+      )}
       {/* nose */}
       <path d={`M -3 ${s.eyeY + 14} C -2 ${s.eyeY + 26} -12 ${s.eyeY + 34} -9 ${s.eyeY + 40} C -4 ${s.eyeY + 45} 6 ${s.eyeY + 45} 12 ${s.eyeY + 40}`} fill="none" stroke={s.skin.shade} strokeWidth={3.4} strokeLinecap="round" />
       <ellipse cx={1} cy={s.eyeY + 35} rx={9} ry={5} fill={s.skin.light} opacity={0.4} />

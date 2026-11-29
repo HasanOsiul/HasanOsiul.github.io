@@ -1,7 +1,23 @@
 import {theme} from '../theme';
 import {HeadSpec} from './Head';
 
-export type CharId = 'rahim' | 'amena' | 'hasanKid' | 'mitu' | 'hasanAdult' | 'rahimOld' | 'amenaOld' | 'grandson';
+export type CharId =
+  | 'rahim'
+  | 'amena'
+  | 'hasanKid'
+  | 'mitu'
+  | 'hasanAdult'
+  | 'rahimOld'
+  | 'amenaOld'
+  | 'grandson'
+  | 'mituAdult'
+  | 'mituBride'
+  | 'doctor'
+  | 'shopkeeper'
+  | 'neighbor'
+  | 'jeweller'
+  | 'boyB'
+  | 'fatherB';
 
 export const CAST_NAMES: Record<CharId, string> = {
   rahim: 'রহিম',
@@ -12,6 +28,14 @@ export const CAST_NAMES: Record<CharId, string> = {
   rahimOld: 'রহিম (বৃদ্ধ)',
   amenaOld: 'আমেনা (বৃদ্ধ)',
   grandson: 'হাসানের ছেলে',
+  mituAdult: 'মিতু (বড়)',
+  mituBride: 'মিতু (বউ)',
+  doctor: 'ডাক্তার',
+  shopkeeper: 'দোকানদার',
+  neighbor: 'প্রতিবেশী',
+  jeweller: 'স্বর্ণকার',
+  boyB: 'রাকিব',
+  fatherB: 'রাকিবের আব্বা',
 };
 
 const rahim: HeadSpec = {
@@ -50,7 +74,35 @@ const amena: HeadSpec = {
   hood: {color: theme.cloth.sariRose, shade: theme.cloth.sariRoseDark, border: theme.cloth.sariBorder, borderAccent: theme.cloth.sariGold},
 };
 
+
+const mituAdult: HeadSpec = {
+  ...amena,
+  skin: {base: '#d6a073', shade: '#b07a52', light: '#e6b88a', lip: '#b05a4c'},
+  eyeW: 40,
+  eyeH: 22,
+  cheekW: 74,
+  jawW: 58,
+  chinY: 106,
+  mouthW: 30,
+  iris: theme.iris.warm,
+  earrings: true,
+  hood: {color: '#3f8a83', shade: '#2c645f', border: '#c99a3e', borderAccent: '#f1d68a'},
+};
+const man = (over: Partial<HeadSpec>): HeadSpec => ({...rahim, beard: 'none', ...over});
+
+export const EXTRA_HEADS = {
+  mituAdult,
+  mituBride: {...mituAdult, hood: {color: '#b3263a', shade: '#7e1426', border: '#e0b54a', borderAccent: '#fff0b0'}},
+  doctor: man({hair: 'neat', beard: 'moustache', glasses: true, skin: theme.skin.hasan, jawW: 60}),
+  shopkeeper: man({hair: 'topi', beard: 'blackBeard', skin: {base: '#b98154', shade: '#94603b', light: '#cc9566', lip: '#8a5238'}}),
+  neighbor: man({hair: 'rahim', beard: 'hasanStubble', skin: {base: '#cf9668', shade: '#a8714a', light: '#dfab7d', lip: '#95604a'}, cheekW: 80, jawW: 70}),
+  jeweller: man({hair: 'balding', beard: 'moustache', glasses: true, age: 2, skin: theme.skin.amena}),
+  boyB: {...rahim, hair: 'boyB', beard: 'none', age: 0, cheekW: 80, jawW: 64, chinY: 100, eyeY: 4, eyeSpacing: 35, eyeW: 37, eyeH: 21, mouthW: 28, skin: {base: '#c88f62', shade: '#a26c45', light: '#d9a477', lip: '#a85f4b'}},
+  fatherB: man({hair: 'neat', beard: 'moustache', skin: {base: '#c48a5e', shade: '#9d6841', light: '#d69f72', lip: '#8f5a3e'}}),
+} satisfies Record<string, HeadSpec>;
+
 export const HEADS: Record<CharId, HeadSpec> = {
+  ...EXTRA_HEADS,
   rahim,
   amena,
   hasanKid: {
