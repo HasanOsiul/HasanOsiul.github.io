@@ -47,6 +47,7 @@ type Props = {
   walk?: Walk;
   idleHands?: boolean; // tiny natural drift of the hands (default on)
   swollen?: number;
+  earrings?: boolean;
 };
 
 // ------------------------------------------------------------------ patterns
@@ -376,11 +377,12 @@ export const Character: React.FC<Props> = ({
   walk,
   idleHands = true,
   swollen = 0,
+  earrings,
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const r = RIGS[who];
-  const spec = HEADS[who];
+  const spec = earrings === undefined ? HEADS[who] : {...HEADS[who], earrings};
   const skin = spec.skin;
   const p = `${uid}`;
   const isFaded = faded ?? (who === 'rahimOld');

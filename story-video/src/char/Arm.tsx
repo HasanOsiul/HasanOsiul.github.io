@@ -3,7 +3,7 @@ import {theme} from '../theme';
 import {Rig} from './rigs';
 import {CharId} from './cast';
 
-export type Prop = 'none' | 'stick' | 'doll' | 'spoon' | 'phone' | 'cup' | 'bowl' | 'plate' | 'medicine' | 'glass' | 'bag' | 'earrings' | 'saree' | 'notebook' | 'cloth';
+export type Prop = 'none' | 'stick' | 'doll' | 'spoon' | 'phone' | 'cup' | 'bowl' | 'plate' | 'medicine' | 'glass' | 'bag' | 'earrings' | 'saree' | 'notebook' | 'cloth' | 'money' | 'paper';
 export type HandShape = 'relaxed' | 'open' | 'fist' | 'point' | 'hold' | 'palm';
 
 /**
@@ -248,6 +248,23 @@ const Props_: React.FC<{prop: Prop; side: 1 | -1; ang: number; hx: number; hy: n
           <rect x={-30} y={-22} width={60} height={44} rx={3} fill="#3f6fa8" stroke={ink} strokeWidth={3} />
           <rect x={-22} y={-14} width={40} height={8} fill="#f1ece0" />
           <rect x={26} y={-26} width={5} height={52} fill="#d8b23c" stroke={ink} strokeWidth={1.5} transform="rotate(20 28 0)" />
+        </g>
+      );
+    case 'money':
+      return (
+        <g transform={`translate(${hx} ${hy - 6}) rotate(-10)`}>
+          <rect x={-34} y={-16} width={68} height={32} rx={3} fill="#7fae7a" stroke={ink} strokeWidth={2.5} />
+          <rect x={-30} y={-20} width={68} height={32} rx={3} fill="#93c08c" stroke={ink} strokeWidth={2.5} />
+          <circle cx={4} cy={-4} r={8} fill="none" stroke="#4f7d4b" strokeWidth={2} />
+        </g>
+      );
+    case 'paper':
+      return (
+        <g transform={`translate(${hx} ${hy - 20}) rotate(-6)`}>
+          <rect x={-30} y={-40} width={60} height={80} fill="#fbf8f0" stroke={ink} strokeWidth={2.5} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <line key={i} x1={-20} y1={-26 + i * 13} x2={18} y2={-26 + i * 13} stroke="#9a948a" strokeWidth={2} />
+          ))}
         </g>
       );
     case 'cloth':
