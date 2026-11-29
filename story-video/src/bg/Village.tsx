@@ -23,8 +23,8 @@ export const Sky: React.FC<{mode: 'day' | 'evening' | 'sunset' | 'night'; w?: nu
       <rect x={-400} y={-300} width={w + 800} height={1100} fill={`url(#${id})`} />
       {mode === 'sunset' && (
         <>
-          <circle cx={1500} cy={520} r={70} fill="#ffcf7a" opacity={0.95} />
-          <circle cx={1500} cy={520} r={130} fill="#ffcf7a" opacity={0.25} />
+          <circle cx={380} cy={430} r={70} fill="#ffcf7a" opacity={0.95} />
+          <circle cx={380} cy={430} r={130} fill="#ffcf7a" opacity={0.25} />
         </>
       )}
       {mode === 'day' && (
