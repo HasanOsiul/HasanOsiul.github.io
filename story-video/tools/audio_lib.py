@@ -180,3 +180,156 @@ def write_raw(path, x):
     """Write without normalising (keeps the relative level set by `gain`)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     wavfile.write(path, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+
+
+# ------------------------------------------------------------------ more natural effects
+def sfx_crickets(seconds, gain=0.02, seed=4):
+    """Night crickets: several insects chirping at slightly different rates."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    out = np.zeros((n, 2))
+    for k in range(4):
+        f = rng.uniform(4200, 5200)
+        rate = rng.uniform(2.2, 3.4)  # chirps per second
+        pulse = rng.uniform(28, 40)  # wing pulses inside a chirp
+        gate = (np.sin(2 * np.pi * rate * t + rng.uniform(0, 6)) > 0.55).astype(float)
+        am = (0.5 + 0.5 * np.sin(2 * np.pi * pulse * t)) ** 2
+        x = np.sin(2 * np.pi * f * t) * gate * am * rng.uniform(0.4, 1.0)
+        pan = rng.uniform(0.2, 0.8)
+        out[:, 0] += x * (1 - pan)
+        out[:, 1] += x * pan
+    return lowpass(out, 7000, 2) * gain
+
+
+def sfx_birds(seconds, gain=0.03, seed=8, density=0.35):
+    """Sparse soft bird chirps (quick upward/downward sine sweeps)."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * seconds)
+    out = np.zeros((n, 2))
+    t0 = rng.uniform(0.5, 2)
+    while t0 < seconds - 1:
+        calls = rng.integers(2, 5)
+        f0 = rng.uniform(2600, 4200)
+        pan = rng.uniform(0.15, 0.85)
+        for c in range(calls):
+            d = rng.uniform(0.05, 0.11)
+            m = int(SR * d)
+            tt = np.arange(m) / SR
+            sweep = f0 * (1 + rng.choice([-0.35, 0.4]) * tt / d)
+            ph = 2 * np.pi * np.cumsum(sweep) / SR
+            env = np.sin(np.pi * tt / d) ** 2
+            x = np.sin(ph) * env
+            i = int(SR * (t0 + c * rng.uniform(0.12, 0.2)))
+            if i + m < n:
+                out[i:i + m, 0] += x * (1 - pan)
+                out[i:i + m, 1] += x * pan
+        t0 += rng.exponential(1 / density) + 0.8
+    return out * gain
+
+
+def sfx_air(seconds, gain=0.012, seed=9):
+    """Soft outdoor air / distant village ambience bed."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * seconds)
+    x = lowpass(rng.standard_normal((n, 2)), 600, 2)
+    x = highpass(x, 60)
+    t = np.arange(n) / SR
+    return x * (1 + 0.25 * np.sin(2 * np.pi * 0.05 * t))[:, None] * gain
+
+
+def sfx_fire(seconds, gain=0.03, seed=10):
+    """Wood fire in a clay stove: soft roar + random crackles."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * seconds)
+    roar = lowpass(rng.standard_normal((n, 2)), 400, 2) * 0.5
+    cr = np.zeros(n)
+    for _ in range(int(seconds * 6)):
+        i = rng.integers(0, n - 2000)
+        L = rng.integers(80, 600)
+        cr[i:i + L] += rng.standard_normal(L) * np.exp(-np.arange(L) / (L / 4)) * rng.uniform(0.3, 1)
+    cr = highpass(cr[:, None], 1500)[:, 0]
+    return (roar + np.stack([cr, cr * 0.8], axis=1) * 0.6) * gain
+
+
+def sfx_bell(gain=0.12, seed=0):
+    """A bicycle bell: two quick metallic rings."""
+    n = int(SR * 1.2)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for start in (0.0, 0.16):
+        tt = np.clip(t - start, 0, None)
+        on = (t >= start).astype(float)
+        for f, a, d in [(3150, 1, 0.5), (4870, 0.5, 0.35), (6720, 0.3, 0.25), (2280, 0.3, 0.6)]:
+            x += on * a * np.sin(2 * np.pi * f * tt) * np.exp(-tt / d) * (1 + 0.3 * np.sin(2 * np.pi * 9 * tt))
+    x *= gain / np.abs(x).max()
+    return np.stack([x, x], axis=1)
+
+
+def sfx_thud(gain=0.4, seed=0):
+    """A body falling on packed earth: low thump + dusty rustle."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 0.8)
+    t = np.arange(n) / SR
+    thump = np.sin(2 * np.pi * (60 + 50 * np.exp(-t / 0.03)) * t) * np.exp(-t / 0.12)
+    rustle = bandpass(rng.standard_normal((n, 1)), 300, 3000)[:, 0] * np.exp(-t / 0.15) * 0.35
+    x = thump + rustle
+    x *= gain / np.abs(x).max()
+    return np.stack([x, x], axis=1)
+
+
+def sfx_slap(gain=0.3, seed=0):
+    """A muffled slap heard through the scene cut (kept soft, not graphic)."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 0.5)
+    t = np.arange(n) / SR
+    x = bandpass(rng.standard_normal((n, 1)), 500, 3500)[:, 0] * np.exp(-t / 0.018)
+    x += np.sin(2 * np.pi * 180 * t) * np.exp(-t / 0.03) * 0.4
+    x = lowpass(x[:, None], 2500, 2)[:, 0]
+    x *= gain / np.abs(x).max()
+    return np.stack([x, x], axis=1)
+
+
+def sfx_coin(gain=0.15, seed=0):
+    """A coin dropping into a clay bank: bright clink + hollow clay knock."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 0.7)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for f, a, d in [(5200, 1, 0.08), (7900, 0.5, 0.05), (3300, 0.4, 0.1)]:
+        x += a * np.sin(2 * np.pi * f * t) * np.exp(-t / d)
+    knock = np.sin(2 * np.pi * 420 * t) * np.exp(-t / 0.05) * 0.6
+    x = x + np.roll(knock, int(0.09 * SR))
+    x *= gain / np.abs(x).max()
+    return np.stack([x, x], axis=1)
+
+
+def sfx_stick(gain=0.12, seed=0):
+    """A wooden walking stick tapping packed earth."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 0.25)
+    t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * 900 * t) * np.exp(-t / 0.012) + bandpass(rng.standard_normal((n, 1)), 800, 4000)[:, 0] * np.exp(-t / 0.01) * 0.4
+    x *= gain / np.abs(x).max()
+    return np.stack([x, x], axis=1)
+
+
+def sfx_phone_ring(gain=0.08, seconds=2.2):
+    """An old basic mobile phone ringing (simple two-tone)."""
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    tone = np.where((t % 0.25) < 0.125, np.sin(2 * np.pi * 1320 * t), np.sin(2 * np.pi * 990 * t))
+    gate = ((t % 1.0) < 0.6).astype(float)
+    x = tone * gate * gain
+    return np.stack([x, x], axis=1)
+
+
+def sfx_sandal(gain=0.2, seed=0):
+    """Rubber sandal step: a soft slap of the sole against the heel."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 0.3)
+    t = np.arange(n) / SR
+    x = bandpass(rng.standard_normal((n, 1)), 400, 2500)[:, 0] * np.exp(-t / 0.02)
+    x += np.roll(bandpass(rng.standard_normal((n, 1)), 600, 3000)[:, 0] * np.exp(-t / 0.012), int(0.07 * SR)) * 0.7
+    x *= gain / np.abs(x).max()
+    return np.stack([x, x * 0.9], axis=1)

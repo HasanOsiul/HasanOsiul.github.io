@@ -7,6 +7,7 @@ import {Hook, HOOK_SECONDS} from './scenes/Hook';
 import {HandTest} from './scenes/HandTest';
 import {BgTest} from './scenes/BgTest';
 import {STORY} from './scenes/registry';
+import {Full, FULL_SECONDS} from './scenes/Full';
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -19,5 +20,6 @@ export const RemotionRoot: React.FC = () => (
     {STORY.map(({id, C, seconds}) => (
       <Composition key={id} id={`S${String(id).padStart(2, '0')}`} component={C} durationInFrames={Math.round(seconds * 30)} fps={30} width={1920} height={1080} />
     ))}
+    <Composition id="Full" component={Full} durationInFrames={Math.round(FULL_SECONDS * 30)} fps={30} width={1920} height={1080} />
   </>
 );

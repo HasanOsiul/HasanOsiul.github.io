@@ -1,6 +1,6 @@
 import {useFonts} from '../fonts';
 import React from 'react';
-import {AbsoluteFill, Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Character, Pose} from '../char/Character';
 import {EXPR, Expr, mixExpr} from '../char/expressions';
 import {HospitalBack, BedBack, BedFront, Stool} from '../bg/Hospital';
@@ -198,18 +198,6 @@ export const Hook: React.FC = () => {
       <Subtitles lines={HOOK_LINES} />
       <Black opacity={Math.max(startFade, endFade)} />
 
-      {/* Music sits low under speech so the voiceover stays clear, a little higher in pauses and on the title. */}
-      <Audio
-        src={staticFile('audio/hook_bgm.wav')}
-        volume={(f) => {
-          const t = f / fps;
-          // Test mix (no voice yet). With the voiceover these become ~0.3 under speech / 0.5 in pauses.
-          if (t > TITLE_AT - 0.5) return 1;
-          const speaking = HOOK_LINES.some((l) => t >= l.start - 0.2 && t < l.end + 0.3);
-          return speaking ? 0.7 : 0.85;
-        }}
-      />
-      <Audio src={staticFile('audio/hook_sfx.wav')} volume={1} />
     </AbsoluteFill>
   );
 };
