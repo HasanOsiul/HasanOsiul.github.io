@@ -26,7 +26,7 @@ export type HeadSpec = {
   glasses?: boolean;
 };
 
-type Props = {id: string; spec: HeadSpec; expr: Expr; blink: number; talk: number; turn?: number; time?: number};
+type Props = {id: string; spec: HeadSpec; expr: Expr; blink: number; talk: number; turn?: number; time?: number; swollen?: number};
 
 const facePath = (cw: number, jw: number, chinY: number) => {
   const fw = cw * 0.93;
@@ -237,7 +237,7 @@ const BeardLayer: React.FC<{s: HeadSpec; id: string; mouthDrop: number}> = ({s, 
 };
 
 // ---------------------------------------------------------------- head
-export const Head: React.FC<Props> = ({id, spec: s, expr: e, blink, talk, turn = 0, time = 0}) => {
+export const Head: React.FC<Props> = ({id, spec: s, expr: e, blink, talk, turn = 0, time = 0, swollen = 0}) => {
   const sr = e.sorrow;
   const tx = turn * 13;
   const face = facePath(s.cheekW, s.jawW, s.chinY);
@@ -316,6 +316,14 @@ export const Head: React.FC<Props> = ({id, spec: s, expr: e, blink, talk, turn =
         <g opacity={sr}>
           <ellipse cx={-s.eyeSpacing - 2} cy={s.eyeY + 36} rx={22} ry={12} fill="#d4574a" opacity={0.28} />
           <ellipse cx={s.eyeSpacing + 2} cy={s.eyeY + 36} rx={22} ry={12} fill="#d4574a" opacity={0.28} />
+        </g>
+      )}
+      {swollen > 0 && (
+        <g opacity={swollen}>
+          {/* a swollen, reddened cheek (character's left = viewer's right) */}
+          <path d={`M ${s.cheekW - 2} -6 C ${s.cheekW + 10} 20 ${s.cheekW + 6} 56 ${s.cheekW - 14} 72`} fill="none" stroke={theme.ink} strokeWidth={3.5} strokeLinecap="round" />
+          <ellipse cx={s.eyeSpacing + 10} cy={s.eyeY + 40} rx={26} ry={19} fill="#b9524a" opacity={0.45} />
+          <ellipse cx={s.eyeSpacing + 14} cy={s.eyeY + 36} rx={13} ry={9} fill="#8a3f52" opacity={0.3} />
         </g>
       )}
       {/* age lines */}

@@ -46,6 +46,7 @@ type Props = {
   gamchha?: boolean;
   walk?: Walk;
   idleHands?: boolean; // tiny natural drift of the hands (default on)
+  swollen?: number;
 };
 
 // ------------------------------------------------------------------ patterns
@@ -374,6 +375,7 @@ export const Character: React.FC<Props> = ({
   gamchha,
   walk,
   idleHands = true,
+  swollen = 0,
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -438,7 +440,7 @@ export const Character: React.FC<Props> = ({
           />
           <path d={`M ${-r.neckW} ${r.neckTop + 4} Q 0 ${r.neckTop + 22} ${r.neckW} ${r.neckTop + 4}`} stroke={skin.shade} strokeWidth={8} fill="none" opacity={0.55} />
           <g transform={`translate(0 ${r.headY + headBob + r.stoop * 14}) rotate(${headTilt - stoopTilt * 0.5}) scale(${r.headScale})`}>
-            <Head id={`${p}-h`} spec={spec} expr={expr} blink={blink} talk={talk} turn={flip ? -headTurn : headTurn} time={frame / fps + seed} />
+            <Head id={`${p}-h`} spec={spec} expr={expr} blink={blink} talk={talk} turn={flip ? -headTurn : headTurn} time={frame / fps + seed} swollen={swollen} />
           </g>
           {ps.l.front && arm(-1, ps.l, 'lower')}
           {ps.r.front && arm(1, ps.r, 'lower')}
