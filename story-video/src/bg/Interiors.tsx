@@ -159,7 +159,7 @@ export const Bazaar: React.FC<{t: number; old?: boolean}> = ({t, old = false}) =
 );
 
 /** A small office in Dhaka: desk, computer, window over the city. */
-export const Office: React.FC<{t: number}> = () => (
+export const Office: React.FC<{t: number; computer?: boolean}> = ({computer = true}) => (
   <g>
     <rect x={-400} y={-200} width={2720} height={1000} fill="#d9dbd4" />
     <rect x={-400} y={780} width={2720} height={500} fill="#8d8a84" />
@@ -189,10 +189,12 @@ export const Office: React.FC<{t: number}> = () => (
     <rect x={1040} y={670} width={30} height={130} fill="#5e4430" />
     <rect x={760} y={670} width={260} height={130} fill="#6e5038" stroke={ink} strokeWidth={3} />
     {/* computer */}
+    {computer && (<>
     <rect x={420} y={420} width={300} height={190} rx={10} fill="#2a2d33" stroke={ink} strokeWidth={4} />
     <rect x={436} y={436} width={268} height={158} fill="#5b7fa6" />
     <rect x={550} y={610} width={40} height={30} fill="#2a2d33" />
     <rect x={500} y={624} width={140} height={14} fill="#2a2d33" />
+    </>)}
     {/* files */}
     <rect x={850} y={590} width={140} height={50} fill="#e0a33f" stroke={ink} strokeWidth={3} />
     <rect x={860} y={560} width={130} height={30} fill="#3f6fa8" stroke={ink} strokeWidth={3} />
