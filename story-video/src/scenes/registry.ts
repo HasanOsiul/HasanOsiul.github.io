@@ -3,6 +3,7 @@ import {Hook, HOOK_SECONDS} from './Hook';
 import {S02, S02_SECONDS} from './S02';
 import {S03, S03_SECONDS} from './S03';
 import {S04, S04_SECONDS} from './S04';
+import {S05, S05_SECONDS} from './S05';
 
 /** All story scenes in order with their lengths (seconds). */
 export const STORY: {id: number; C: React.FC; seconds: number}[] = [
@@ -10,4 +11,5 @@ export const STORY: {id: number; C: React.FC; seconds: number}[] = [
   {id: 2, C: S02, seconds: S02_SECONDS},
   {id: 3, C: S03, seconds: S03_SECONDS},
   {id: 4, C: S04, seconds: S04_SECONDS},
+  {id: 5, C: S05, seconds: S05_SECONDS},
 ];
