@@ -1,0 +1,7 @@
+node_modules/
+out/
+audio-src/
+tools/.cache/
+public/audio/*.wav
+public/voice/
+*.tgz
