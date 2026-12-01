@@ -4,6 +4,7 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const buf = document.createElement('canvas'); buf.width = W; buf.height = H; const bctx = buf.getContext('2d');
 
+const WIDE_SHOTS = new Set(['h7_wide', 's1a_wide', 's1e_wide', 's3a_rules', 's4e_kids', 's5e_m1', 's5f_m2', 's5g_m3', 's5l_shiuli', 's6b_doors', 'f1_morning', 'f7_tham', 'h1_lowcam', 'f2_lowcam', 'h8_wheel', 's2b_card']);
 const CLIPS = { 1: [-180, 370, 130, 120], 2: [G.rDoor - 75, 330, 150, 270], 3: [G.lDoor - 70, 330, 140, 270] };
 function actorExtras(shot, id, a, lt, absT) {
   const tr = shot.tracks[id];
@@ -30,6 +31,22 @@ function drawShot(c, shot, lt) {
   const actors = [];
   for (const id in st) { if (id === 'cam') continue; const a = st[id]; a.char = shot.actorInit[id].char; a.id = id; actors.push(a); }
   actors.sort((p, q) => (p.z * 10000 + p.y) - (q.z * 10000 + q.y));
+  // ---- camera language: tighter base framing, a slow push-in on every shot, and an eased push toward whoever is speaking ----
+  ZOOMK = WIDE_SHOTS.has(shot.id) ? 1.08 : 1.5;
+  const push = 1 + 0.07 * EASE.sine(clamp(lt / Math.max(1, shot.dur), 0, 1));
+  let best = 0, tx = 0, ty = 0;
+  for (const cue of shot.cues) {
+    const a = actors.find(q => q.id === cue.who); if (!a || a.vis < 0.5 || a.char === 'prop') continue;
+    const k = Math.min(clamp((absT - (cue.t0 - 0.7)) / 1.1, 0, 1), clamp((cue.t1 + 0.9 - absT) / 1.2, 0, 1));
+    if (k <= best) continue;
+    const C = CHARS[a.char], sitting = a.tF > 60;
+    const h = ((sitting ? C.shin * 0.9 : C.thigh + C.shin) + C.torso + C.neck + C.headR * 0.6) * a.s;
+    best = k; tx = a.x + 10 * a.face * a.s; ty = a.y - h;
+  }
+  const ke = EASE.sine(best);
+  const zf = WIDE_SHOTS.has(shot.id) ? 0.3 : 0.2;
+  cam.x = lerp(cam.x, tx, 0.5 * ke); cam.y = lerp(cam.y, ty + 40 / (cam.z * ZOOMK), 0.45 * ke);
+  cam.z *= push * (1 + zf * ke);
   const drawMid = (cc, pass) => {
     for (const a of actors) {
       if (a.layer === 'front') continue;
