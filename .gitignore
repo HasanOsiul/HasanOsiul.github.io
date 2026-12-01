@@ -2,3 +2,5 @@ cartoon/output/*.mp4
 cartoon/output/*.wav
 cartoon2d/output/*.mp4
 cartoon2d/output/*.wav
+cartoon3/output/*.mp4
+cartoon3/output/*.wav

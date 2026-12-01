@@ -1,0 +1,11 @@
+import { createRequire } from 'module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+import path from 'path';
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('pageerror', e => console.log('PAGEERR', e.message));
+await p.goto('file://' + path.resolve('src/index.html'));
+const info = await p.evaluate(() => window.TL_INFO());
+let words=0; for (const c of info.cues) words += c.text.split(/\s+/).length;
+console.log('duration', info.duration.toFixed(1), 'shots', info.shots.length, 'cues', info.cues.length, 'words', words);
+for (const s of info.shots) console.log(s.id.padEnd(16), s.t0.toFixed(1).padStart(7), s.dur.toFixed(1).padStart(6));
+const fs = await import('fs'); fs.writeFileSync('/tmp/claude-0/tl.json', JSON.stringify(info));
+await b.close();
